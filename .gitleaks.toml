@@ -1,0 +1,16 @@
+title = "mail.pro gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Ignore local and generated files"
+paths = [
+  '''\.env$''',
+  '''accounts\.json$''',
+  '''debug-.*\.(yaml|json)$''',
+  '''archive/.*''',
+  '''.*\.eml$''',
+  '''.*\.log$''',
+  '''_sync_state\.json$''',
+]
