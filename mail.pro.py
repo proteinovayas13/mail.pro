@@ -31,21 +31,24 @@ def setup_logging(log_dir="/data/archive"):
 
     logger.setLevel(logging.DEBUG)
 
-    fmt = logging.Formatter(
+    console_fmt = logging.Formatter(
+        fmt="%(asctime)s | %(levelname)-7s | %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    console = logging.StreamHandler()
+    console.setLevel(logging.INFO)
+    console.setFormatter(console_fmt)
+    logger.addHandler(console)
+
+    file_fmt = logging.Formatter(
         fmt="%(asctime)s | %(levelname)-7s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
-
-    console = logging.StreamHandler()
-    console.setLevel(logging.INFO)
-    console.setFormatter(fmt)
-    logger.addHandler(console)
-
     file_handler = logging.handlers.RotatingFileHandler(
         log_file, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
     )
     file_handler.setLevel(logging.DEBUG)
-    file_handler.setFormatter(fmt)
+    file_handler.setFormatter(file_fmt)
     logger.addHandler(file_handler)
 
     logger.info(f"Логирование настроено. Файл: {os.path.abspath(log_file)}")
@@ -291,7 +294,7 @@ def load_state(state_file):
             with open(state_file, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
-            logger.warning(f"! Не удалось прочитать state {state_file}: {e}")
+            logger.warning(f"Не удалось прочитать state {state_file}: {e}")
     return {}
 
 
@@ -301,7 +304,7 @@ def save_state(state_file, state):
         with open(state_file, "w", encoding="utf-8") as f:
             json.dump(state, f, ensure_ascii=False, indent=2)
     except Exception as e:
-        logger.error(f"! Не удалось сохранить state {state_file}: {e}")
+        logger.error(f"Не удалось сохранить state {state_file}: {e}")
 
 
 def get_last_uid(state, folder_name, uidvalidity):
@@ -310,7 +313,7 @@ def get_last_uid(state, folder_name, uidvalidity):
     if not entry:
         return 0
     if uidvalidity is not None and entry.get("uidvalidity") != uidvalidity:
-        logger.info(f"! UIDVALIDITY для '{key}' изменился — начинаем с нуля.")
+        logger.info(f"UIDVALIDITY для '{key}' изменился — начинаем с нуля.")
         return 0
     return int(entry.get("last_uid", 0))
 
@@ -331,9 +334,11 @@ def connect_to_server(imap_server, username, password):
 
 
 def process_account(imap_server, username, password, base_save_dir):
-    logger.info("=" * 60)
-    logger.info(f"[{username}] Старт обработки. Папка архива: {base_save_dir}")
-    logger.info("=" * 60)
+    logger.info("┌" + "─" * 58 + "┐")
+    logger.info(f"│ АККАУНТ: {username:<49}│")
+    logger.info(f"│ IMAP:    {imap_server:<49}│")
+    logger.info(f"│ Архив:   {base_save_dir:<49}│")
+    logger.info("└" + "─" * 58 + "┘")
 
     os.makedirs(base_save_dir, exist_ok=True)
     my_email = username.lower()
@@ -353,7 +358,7 @@ def process_account(imap_server, username, password, base_save_dir):
                     or 'trash' in folder_str.lower() or 'junk' in folder_str.lower()):
                 continue
 
-            logger.info(f"[{username}] 📁 Сканирование папки: {folder_str}")
+            logger.info(f"[{username}] Сканирование папки: {folder_str}")
 
             try:
                 select_info = client.select_folder(folder_name, readonly=True)
@@ -411,7 +416,7 @@ def process_account(imap_server, username, password, base_save_dir):
                         success = True
                     except Exception as e:
                         if is_connection_error(e):
-                            logger.warning(f"[{username}] ! Соединение разорвано на письме {idx} ({folder_str}): {e}")
+                            logger.warning(f"[{username}] Соединение разорвано на письме {idx} ({folder_str}): {e}")
                             try:
                                 client.logout()
                             except Exception:
@@ -424,13 +429,13 @@ def process_account(imap_server, username, password, base_save_dir):
                                     select_info = client.select_folder(folder_name, readonly=True)
                                     uidvalidity = select_info.get(b'UIDVALIDITY')
                                     reconnect_success = True
-                                    logger.info(f"[{username}] ✅ Переподключение успешно.")
+                                    logger.info(f"[{username}] Переподключение успешно.")
                                     break
                                 except Exception as re_err:
                                     logger.warning(f"[{username}] Попытка {attempt+1} не удалась: {re_err}")
                                     time.sleep(3)
                             if not reconnect_success:
-                                logger.error(f"[{username}] ❌ Не удалось переподключиться. Пропускаем папку {folder_str}.")
+                                logger.error(f"[{username}] Не удалось переподключиться. Пропускаем папку {folder_str}.")
                                 break
                             retry_count += 1
                         else:
@@ -441,8 +446,9 @@ def process_account(imap_server, username, password, base_save_dir):
                 save_state(state_file, state)
 
                 time.sleep(PAUSE_SECONDS)
-                if idx % 50 == 0:
-                    logger.info(f"[{username}] [{folder_str}] ***обработано {idx} из {total}")
+                if idx % 50 == 0 or idx == total:
+                    pct = idx * 100 // total
+                    logger.info(f"[{username}] [{folder_str}] обработано {idx}/{total} ({pct}%)")
     except Exception as e:
         logger.error(f"[{username}] Критическая ошибка при скачивании: {e}")
     finally:
@@ -452,24 +458,29 @@ def process_account(imap_server, username, password, base_save_dir):
             pass
         save_state(state_file, state)
 
-    # ===== СОХРАНЕНИЕ =====
+    # ******* СОХРАНЕНИЕ *******
     logger.info(f"[{username}] Найдено контактов: {len(threads)}")
     saved_count = 0
     for contact, msgs in threads.items():
         try:
             filename = build_chat_eml(contact, msgs, base_save_dir, username)
             saved_count += 1
-            logger.debug(f"[{username}] ✅ Сохранено: {os.path.basename(filename)} ({len(msgs)} писем)")
+            logger.debug(f"[{username}] Сохранено: {os.path.basename(filename)} ({len(msgs)} писем)")
         except Exception as e:
-            logger.error(f"[{username}] ❌ Ошибка при сохранении {contact}: {e}")
+            logger.error(f"[{username}] Ошибка при сохранении {contact}: {e}")
 
-    logger.info("=" * 30)
-    logger.info(f"[{username}] ИТОГИ АККАУНТА:")
-    logger.info(f"[{username}] Контактов обработано: {len(threads)}")
-    logger.info(f"[{username}] Файлов сохранено: {saved_count}")
-    logger.info(f"[{username}] Папка: {os.path.abspath(base_save_dir)}")
-    logger.info("=" * 30)
-    return saved_count
+    logger.info("─" * 60)
+    logger.info(f"ИТОГИ АККАУНТА: {username}")
+    logger.info(f"Контактов обработано : {len(threads)}")
+    logger.info(f"Файлов сохранено     : {saved_count}")
+    logger.info(f"Папка архива         : {os.path.abspath(base_save_dir)}")
+    logger.info("─" * 60)
+
+    return {
+        "username": username,
+        "contacts": len(threads),
+        "files": saved_count,
+    }
 
 
 # *************************************************************************************************
@@ -518,22 +529,35 @@ if __name__ == "__main__":
 
     accounts = load_accounts()
     if not accounts:
-        logger.error("❌ Не найдено ни одного аккаунта. Проверьте accounts.json или ACCOUNT_N_* в окружении.")
+        logger.error("Не найдено ни одного аккаунта. Проверьте accounts.json или ACCOUNT_N_* в окружении.")
         raise SystemExit(1)
 
     logger.info(f"Найдено аккаунтов: {len(accounts)}")
-    total_saved = 0
+    results = []
     failed = []
 
     for acc in accounts:
         try:
-            total_saved += process_account(**acc)
+            res = process_account(**acc)
+            results.append(res)
         except Exception as e:
-            logger.exception(f"❌ Аккаунт {acc.get('username', '?')} пропущен: {e}")
+            logger.exception(f"Аккаунт {acc.get('username', '?')} пропущен: {e}")
             failed.append(acc.get('username', '?'))
 
-    logger.info("=" * 60)
-    logger.info(f"ОБЩИЙ ИТОГ: аккаунтов — {len(accounts)}, файлов — {total_saved}")
+    total_saved = sum(r["files"] for r in results)
+    total_contacts = sum(r["contacts"] for r in results)
+
+    logger.info("")
+    logger.info("=" * 62)
+    logger.info("  ИТОГОВАЯ СВОДКА")
+    logger.info("=" * 62)
+    logger.info(f"  {'Аккаунт':<30}{'Контактов':>12}{'Файлов':>10}")
+    logger.info("  " + "-" * 58)
+    for r in results:
+        logger.info(f"  {r['username']:<30}{r['contacts']:>12}{r['files']:>10}")
+    logger.info("  " + "-" * 58)
+    logger.info(f" {'ИТОГО':<30}{total_contacts:>12}{total_saved:>10}")
+    logger.info("=" * 62)
+
     if failed:
-        logger.error(f"❌ Не удалось обработать: {', '.join(failed)}")
-    logger.info("=" * 60)
+        logger.error(f"Не удалось обработать: {', '.join(failed)}")

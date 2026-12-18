@@ -108,3 +108,11 @@ kubectl logs -l job-name=mail.pro
 - `readOnlyRootFilesystem: true`
 - `allowPrivilegeEscalation: false`
 - Пароли не хранятся в манифестах и не монтируются как файлы
+
+## Итого
+
+-Trivy блокирует только исправимые уязвимости (ignore-unfixed), потому что иначе пайплайн встаёт на CVE без патча
+
+-Пароли в Secret, но Secret в etcd хранится в base64 — для продакшена нужен Vault или External Secrets Operator
+
+-PVC ReadWriteOnce — Job нельзя масштабировать на несколько реплик; для параллельной архивации нужно ReadWriteMany или шардирование по аккаунтам
