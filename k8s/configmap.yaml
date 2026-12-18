@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mail.pro-config
+data:
+  IMAP_SERVER: "imap.example.ru"
+  ACCOUNT_1_USERNAME: "user1@example.ru"
+  ACCOUNT_1_BASE_SAVE_DIR: "/data/archive/account1"
+  ACCOUNT_2_USERNAME: "user2@example.ru"
+  ACCOUNT_2_BASE_SAVE_DIR: "/data/archive/account2"
+  LOG_DIR: "/data/archive"

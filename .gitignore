@@ -1,7 +1,25 @@
+# Секреты
 .env
-.env.*
 accounts.json
+*.env
+
+# Локальные данные
 archive/
+*.eml
 *.log
+_sync_state.json
+
+# Временные файлы отладки
+debug-pvc.yaml
+debug-override.json
+debug-profile.yaml
+
+# Python
 __pycache__/
 *.pyc
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/

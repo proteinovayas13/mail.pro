@@ -68,23 +68,43 @@ docker run --rm \
   }
 }
 
-При повторном запуске скачиваются только письма с UID > last_uid. Если UIDVALIDITY изменился (сервер перенумеровал письма) — папка обрабатывается с нуля.
+-При повторном запуске скачиваются только письма с UID > last_uid. Если UIDVALIDITY изменился (сервер перенумеровал письма) — папка обрабатывается с нуля.
 
-Состояние сохраняется после каждого письма, поэтому при падении контейнера прогресс не теряется.
+-Состояние сохраняется после каждого письма, поэтому при падении контейнера прогресс не теряется.
 
 ## Логирование
 
-Файл /data/archive/mail.pro.log — уровень DEBUG, ротация 10 МБ × 5 файлов
+-Файл /data/archive/mail.pro.log — уровень DEBUG, ротация 10 МБ × 5 файлов
 
 ## CI/CD
 
-GitHub Actions (.github/workflows/docker.yml):
+-GitHub Actions (.github/workflows/docker.yml):
 
-Сборка образа — docker build
+-Сборка образа — docker build
 
-Проверка синтаксиса — python -m py_compile mail.pro.py
+-Проверка синтаксиса — python -m py_compile mail.pro.py
 
-Сканирование безопасности — Trivy (ignore-unfixed: true, блокирует только исправимые уязвимости)
+-Сканирование безопасности — Trivy (ignore-unfixed: true, блокирует только исправимые уязвимости)
 
-Публикация — push в GitHub Container Registry (ghcr.io) при пуше в main
+-Публикация — push в GitHub Container Registry (ghcr.io) при пуше в main
 
+
+## Kubernetes (minikube)
+
+### Компоненты
+- ConfigMap `mail.pro-config` — неконфиденциальные параметры (IMAP-сервер, логины)
+- Secret `mail.pro-passwords` — пароли (передаются через envFrom)
+- PVC `mail.pro-archive` — архив и состояние синхронизации
+- Job `mail.pro` — одноразовая задача архивации
+
+### Запуск
+kubectl apply -f k8s/pvc.yaml
+kubectl apply -f k8s/configmap.yaml
+kubectl apply -f k8s/job.yaml
+kubectl logs -l job-name=mail.pro
+
+### Безопасность
+- Контейнер работает от non-root (uid 1000)
+- `readOnlyRootFilesystem: true`
+- `allowPrivilegeEscalation: false`
+- Пароли не хранятся в манифестах и не монтируются как файлы
