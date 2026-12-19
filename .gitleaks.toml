@@ -3,14 +3,9 @@ title = "mail.pro gitleaks config"
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Ignore local and generated files"
-paths = [
-  '''\.env$''',
-  '''accounts\.json$''',
-  '''debug-.*\.(yaml|json)$''',
-  '''archive/.*''',
-  '''.*\.eml$''',
-  '''.*\.log$''',
-  '''_sync_state\.json$''',
-]
+[[rules]]
+id = "generic-password"
+description = "Generic password assignment"
+regex = '''(?i)(?:pwd|passwd|password|pass|secret|token)(?:[0-9a-z\-_\t .]{0,20})(?:[\s|']|[\s|"]){0,3}(?:=|>|=:|:{1,3}=|\|\|:|<=|=>|:|\?=)(?:'|\"|\s|=|\x60){0,5}([0-9a-z\-_.=\S_]{3,50})(?:['|\"|\n|\r|\s|\x60|;]|$)'''
+entropy = 2.5
+keywords = ["pwd", "passwd", "password", "pass", "secret", "token"]
