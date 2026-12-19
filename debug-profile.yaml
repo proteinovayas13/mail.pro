@@ -1,3 +1,0 @@
-volumeMounts:
-  - mountPath: /data/archive
-    name: archive
