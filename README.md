@@ -34,7 +34,7 @@ python mail.pro.py
 
 docker build -t mail.pro:latest .
 
-## Запуск
+## Запуск (прописываем пути)
 
 docker run --rm \
   -v ${PWD}/accounts.json:/data/accounts.json:ro \
@@ -48,13 +48,11 @@ docker run --rm \
   {
     "imap_server": "imap.example.ru",
     "username": "user1@example.ru",
-    "password": "пароль1",
     "base_save_dir": "/data/archive/account1"
   },
   {
     "imap_server": "imap.example.ru",
     "username": "user2@example.ru",
-    "password": "пароль2",
     "base_save_dir": "/data/archive/account2"
   }
 ]
